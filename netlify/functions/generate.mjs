@@ -35,15 +35,16 @@ Kembalikan backlinkAnalysis sebagai array objek {anchorText,targetUrl,relevant,r
     const prompt = isOptimize
       ? `Optimalkan artikel berikut untuk SEO on-page dan pembaca manusia. ${backlinkInstruction}
 Bahasa: ${language}. Topik: ${topic}. Keyword utama: ${keyword || topic}. Target pembaca: ${audience}. Gaya: ${tone}.
-Pertahankan fakta yang tersedia; jangan mengarang data, kutipan, pengalaman, atau sumber. Hindari keyword stuffing. Buat struktur H2/H3 yang logis, paragraf ringkas, contoh relevan, kesimpulan, dan FAQ yang berguna. Jangan menambahkan tautan atau klaim sumber palsu. Pertahankan Markdown dan jangan membuat H1 di dalam artikel.
+Pertahankan fakta yang tersedia; jangan mengarang data, kutipan, pengalaman, atau sumber. Hindari keyword stuffing. Buat struktur H2/H3 yang logis, paragraf ringkas, contoh relevan, kesimpulan, dan FAQ yang berguna. Jangan menambahkan tautan atau klaim sumber palsu. Pertahankan Markdown dan jangan membuat H1 di dalam artikel. Perbaiki juga judul artikel/H1 agar SEO-friendly: sesuai search intent, spesifik, menarik tanpa clickbait, dan memuat keyword utama secara alami sedekat mungkin ke awal. Idealnya sekitar 45–70 karakter, tetapi jangan memaksakan batas jika mengurangi kejelasan. Buat metaTitle tersendiri yang ringkas (idealnya 50–60 karakter), metaDescription sekitar 120–160 karakter, dan slug singkat yang relevan.
+Judul artikel saat ini: ${body.articleTitle || ""}
 Meta title saat ini: ${metaTitle}
 Meta description saat ini: ${metaDescription}
 Slug saat ini: ${slug}
 Artikel:
 ${article}
-Kembalikan HANYA JSON valid dengan properti article (Markdown), metaTitle (maksimal 60 karakter), metaDescription (120-170 karakter), slug (lowercase-hyphen).`
+Kembalikan HANYA JSON valid dengan properti title (judul artikel/H1 SEO-friendly), article (Markdown tanpa H1), metaTitle (judul tag title idealnya 50–60 karakter), metaDescription (120–160 karakter), slug (lowercase-hyphen).`
       : `Tulis artikel SEO berkualitas dalam bahasa ${language}. Topik: ${topic}. Keyword utama: ${keyword || topic}. Target pembaca: ${audience}. Gaya: ${tone}. Panjang sekitar ${length} kata. ${backlinkInstruction}
-Berikan struktur H2/H3 yang logis, pembuka menarik, informasi spesifik dan berguna, contoh praktis, kesimpulan, serta FAQ singkat. Jangan mengarang statistik, kutipan, atau sumber. Tandai klaim yang perlu diverifikasi. Kembalikan HANYA JSON valid dengan properti article (Markdown, tanpa H1 karena judul terpisah), metaTitle (maksimal 60 karakter), metaDescription (120-170 karakter), slug (lowercase-hyphen).`;
+Buat judul artikel/H1 yang SEO-friendly, sesuai search intent, spesifik, menarik tanpa clickbait, dan memuat keyword utama secara alami sedekat mungkin ke awal. Judul harus mencerminkan isi, bukan sekadar menyalin topik mentah. Idealnya 45–70 karakter, tetapi utamakan kejelasan daripada memaksakan batas. Buat metaTitle tersendiri yang ringkas (idealnya 50–60 karakter), metaDescription sekitar 120–160 karakter, dan slug singkat lowercase-hyphen yang memuat keyword bila alami. Berikan struktur H2/H3 yang logis, pembuka menarik, informasi spesifik dan berguna, contoh praktis, kesimpulan, serta FAQ singkat. Jangan mengarang statistik, kutipan, atau sumber. Tandai klaim yang perlu diverifikasi. Kembalikan HANYA JSON valid dengan properti title (judul artikel/H1), article (Markdown tanpa H1), metaTitle, metaDescription, slug.`;
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
