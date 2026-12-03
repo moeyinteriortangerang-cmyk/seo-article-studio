@@ -13,7 +13,7 @@ export default async (req) => {
     }
     const { topic = "", keyword = "", audience = "Pembaca umum", language = "Indonesia", tone = "Informatif dan profesional", length = 1200, anchorPlacement = "natural", article = "", metaTitle = "", metaDescription = "", slug = "" } = body;
     const normalizedAnchors = anchors.map(a => a.anchorText.toLocaleLowerCase("id-ID"));
-    const normalizedUrls = anchors.map(a => a.targetUrl.replace(/\\/$/, "").toLowerCase());
+    const normalizedUrls = anchors.map(a => a.targetUrl.replace(/\/$/, "").toLowerCase());
     if (new Set(normalizedAnchors).size !== 3 || new Set(normalizedUrls).size !== 3) {
       return Response.json({ error: "Gunakan 3 anchor text dan 3 URL tujuan yang berbeda. Hindari pengulangan anchor atau URL." }, { status: 400 });
     }
