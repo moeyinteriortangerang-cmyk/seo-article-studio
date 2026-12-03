@@ -31,7 +31,7 @@ main{max-width:1220px;margin:auto;padding:10px 24px 50px}.intro{margin:16px 0 22
 <div class="two"><div><input id="anchorText1" placeholder="Anchor 1, mis. jasa desain interior"></div><div><input id="targetUrl1" type="url" placeholder="https://website-anda.com/halaman-1"></div></div>
 <div class="two" style="margin-top:8px"><div><input id="anchorText2" placeholder="Anchor 2, mis. desain rumah minimalis"></div><div><input id="targetUrl2" type="url" placeholder="https://website-anda.com/halaman-2"></div></div>
 <div class="two" style="margin-top:8px"><div><input id="anchorText3" placeholder="Anchor 3, mis. konsultasi interior"></div><div><input id="targetUrl3" type="url" placeholder="https://website-anda.com/halaman-3"></div></div>
-<p class="hint">Isi minimal 3 pasangan anchor text + URL. Gunakan variasi yang relevan dan arahkan ke halaman yang sesuai.</p></div>
+<p class="hint">Mode konservatif: 1 tautan utama + 2 tautan pendukung. Gunakan anchor deskriptif, URL berbeda, dan halaman yang benar-benar relevan. Jangan mengulang keyword atau memaksakan tautan.</p><div id="backlinkStatus" class="status">Pemeriksaan backlink akan muncul setelah artikel dibuat.</div></div>
 <div class="field"><label for="anchorPlacement">Penempatan backlink</label><select id="anchorPlacement"><option value="natural">Sebar secara natural di artikel</option><option value="intro">Utamakan bagian pembuka</option><option value="middle">Utamakan bagian tengah</option><option value="conclusion">Utamakan bagian kesimpulan</option></select></div>
 <div class="field"><label for="tone">Gaya penulisan</label><select id="tone"><option>Informatif dan profesional</option><option>Persuasif dan ramah</option><option>Praktis dan mudah dipahami</option><option>Editorial dan mendalam</option></select></div>
 <div class="actions"><button id="generate">✨ Generate artikel</button><button class="secondary" id="scoreBtn">Analisis SEO</button></div>
@@ -119,6 +119,9 @@ const longParagraphs=paragraphs.filter(p=>(p.match(/\b[\p{L}\p{N}]+\b/gu)||[]).l
 const readable=paragraphs.length>=4&&longParagraphs<=Math.max(1,Math.floor(paragraphs.length*.25));
 const images=[...raw.matchAll(/!\[([^\]]*)\]\([^)]+\)/g)];
 const imagesWithAlt=images.filter(x=>x[1].trim().length>3).length;
+const backlinkLinks=[...raw.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g)].filter(m=>[1,2,3].some(i=>m[1].trim()===$('anchorText'+i).value.trim()&&m[2].trim()===$('targetUrl'+i).value.trim()));
+const uniqueBacklinkUrls=new Set(backlinkLinks.map(m=>m[2].trim())).size;
+const backlinkSafe=backlinkLinks.length===3&&uniqueBacklinkUrls===3&&words>=800;
 const checks=[
 ['Panjang konten',words>=800,10,words+' kata (target 800+)'],
 ['Keyword di judul',hasTitle,10,hasTitle?'OK':'Belum ada'],
@@ -142,6 +145,11 @@ $('metaCheck').textContent=desc.length+' karakter';$('headingCheck').textContent
 $('slugCheck').textContent=hasSlug?'OK':'Periksa';$('linksCheck').textContent=links.length+' tautan';
 $('faqCheck').textContent=hasFaq?'Ada':'Belum';$('readabilityCheck').textContent=readable?'OK':'Perbaiki';
 $('imageCheck').textContent=images.length?imagesWithAlt+'/'+images.length:'Belum ada';
+const backlinkWarnings=[];
+if(backlinkLinks.length!==3)backlinkWarnings.push('Pastikan ketiga backlink yang diminta muncul tepat satu kali.');
+if(uniqueBacklinkUrls!==backlinkLinks.length)backlinkWarnings.push('Ada URL backlink yang berulang; gunakan tujuan berbeda dan relevan.');
+if(words>0&&words<800)backlinkWarnings.push('Artikel relatif pendek untuk 3 backlink; tambah informasi berguna atau kurangi jumlah tautan secara manual.');
+if(backlinkLinks.some(m=>m[1].trim().length<3))backlinkWarnings.push('Gunakan anchor text deskriptif, bukan kata umum seperti klik di sini.');
 const tips=checks.filter(c=>!c[1]).map(c=>c[0]+': '+({
 'Panjang konten':'tambahkan informasi yang berguna, bukan sekadar memperpanjang tulisan.',
 'Keyword di judul':'cantumkan keyword utama secara alami pada meta title.',
@@ -157,6 +165,8 @@ const tips=checks.filter(c=>!c[1]).map(c=>c[0]+': '+({
 'Alt text gambar':'tambahkan gambar relevan dengan alt text deskriptif.'
 }[c[0]]));
 $('tips').innerHTML=(tips.length?tips:['Semua pemeriksaan dasar terpenuhi. Tetap verifikasi fakta, sumber, search intent, dan manfaat konten.']).map(t=>'<li>'+t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</li>').join('');
+$('backlinkStatus').textContent=backlinkWarnings.length?'Perlu ditinjau: '+backlinkWarnings.join(' '):backlinkSafe?'Tiga backlink terdeteksi satu kali dengan URL berbeda. Tetap pastikan konteksnya relevan dan tidak dipaksakan.':'Belum dapat memastikan pola backlink aman; periksa tautan secara manual.';
+$('backlinkStatus').className='status '+(backlinkWarnings.length?'error':'ok');
 return score;
 }
 $('scoreBtn').onclick=audit;['article','keyword','topic','metaTitle','metaDescription','slug'].forEach(id=>$(id).addEventListener('input',audit));
