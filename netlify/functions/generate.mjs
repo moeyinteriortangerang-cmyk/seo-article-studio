@@ -12,9 +12,17 @@ export default async (req) => {
       return Response.json({ error: "Isi minimal 3 pasangan anchor text dan URL tujuan yang valid sebelum membuat atau mengoptimalkan artikel." }, { status: 400 });
     }
     const { topic = "", keyword = "", audience = "Pembaca umum", language = "Indonesia", tone = "Informatif dan profesional", length = 1200, anchorPlacement = "natural", article = "", metaTitle = "", metaDescription = "", slug = "" } = body;
-    const backlinkInstruction = `Masukkan TEPAT tiga backlink berikut, masing-masing satu kali, dengan anchor text persis seperti yang diberikan dan URL tidak boleh diubah:
+    const normalizedAnchors = anchors.map(a => a.anchorText.toLocaleLowerCase("id-ID"));
+    const normalizedUrls = anchors.map(a => a.targetUrl.replace(/\\/$/, "").toLowerCase());
+    if (new Set(normalizedAnchors).size !== 3 || new Set(normalizedUrls).size !== 3) {
+      return Response.json({ error: "Gunakan 3 anchor text dan 3 URL tujuan yang berbeda. Hindari pengulangan anchor atau URL." }, { status: 400 });
+    }
+    const backlinkInstruction = `MODE BACKLINK KONSERVATIF / NATURAL:
+Masukkan tepat tiga tautan yang diberikan, masing-masing satu kali, dengan teks anchor dan URL persis:
 ${anchors.map((a, i) => `${i + 1}. [${a.anchorText}](${a.targetUrl})`).join("\n")}
-Sebarkan di tiga paragraf/bagian berbeda dan tempatkan secara natural sesuai konteks artikel. Variasikan kalimat di sekitar link, jangan menumpuk link dalam satu paragraf, jangan menambahkan link tambahan, dan jangan mengubah anchor text atau URL. Preferensi penempatan: ${anchorPlacement}. Jika sebuah tujuan tidak relevan dengan topik, tetap jangan memaksakan klaim; buat kalimat netral yang menjelaskan konteks halaman tujuan.`;
+Perlakukan tautan pertama sebagai tautan utama dan dua sisanya sebagai referensi pendukung. Setiap tautan harus benar-benar membantu pembaca memahami topik atau menemukan informasi lanjutan. Sebarkan pada tiga bagian berbeda dan jangan menempatkan lebih dari satu backlink dalam paragraf yang sama.
+JANGAN mengulang exact-match keyword, membuat kalimat promosi/CTA yang dipaksakan, menumpuk tautan, menaruh tautan di setiap paragraf, menambahkan tautan backlink lain, atau membuat klaim tentang halaman tujuan yang tidak diketahui. Jangan meletakkan backlink pada kalimat pembuka pertama atau kalimat penutup terakhir. Gunakan kalimat editorial yang informatif dan anchor deskriptif. Jika anchor terdengar seperti keyword komersial, gunakan hanya sekali dan jangan mengulang frasa itu di sekitar tautan.
+Preferensi penempatan: ${anchorPlacement}. Jika halaman tujuan tidak relevan dengan topik, jangan membuat hubungan palsu atau memaksakan tautan; prioritaskan manfaat pembaca di atas jumlah tautan.`;
 
     const isOptimize = body.action === "optimize";
     if (isOptimize && !article.trim()) return Response.json({ error: "Artikel wajib diisi untuk optimasi." }, { status: 400 });
@@ -38,10 +46,10 @@ Berikan struktur H2/H3 yang logis, pembuka menarik, informasi spesifik dan bergu
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: Netlify.env.get("OPENAI_MODEL") || "gpt-4o-mini",
-        temperature: isOptimize ? 0.4 : 0.7,
+        temperature: isOptimize ? 0.3 : 0.5,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: "Anda adalah editor SEO yang mengutamakan helpful content, akurasi, keterbacaan, dan instruksi backlink yang tepat." },
+          { role: "system", content: "Anda adalah editor SEO yang mengutamakan people-first content, akurasi, keterbacaan, editorial integrity, dan tautan yang wajar serta relevan. Jangan mengorbankan kualitas tulisan demi memasukkan backlink." },
           { role: "user", content: prompt }
         ]
       })
