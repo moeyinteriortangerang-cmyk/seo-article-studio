@@ -1,7 +1,7 @@
 export default async (req) => {
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: { "Content-Type": "application/json" } });
-  const apiKey = Netlify.env.get("OPENAI_API_KEY");
-  if (!apiKey) return Response.json({ error: "OPENAI_API_KEY belum dipasang sebagai environment variable di Netlify." }, { status: 503 });
+  const apiKey = Netlify.env.get("OPENAI_API_KEY_SEO");
+  if (!apiKey) return Response.json({ error: "OPENAI_API_KEY_SEO belum dipasang sebagai environment variable di Netlify." }, { status: 503 });
   try {
     const body = await req.json();
     const { topic, keyword = "", audience = "Pembaca umum", language = "Indonesia", length = 1200, tone = "Informatif dan profesional" } = body;
