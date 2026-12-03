@@ -8,21 +8,25 @@ export default async (req) => {
     const anchors = Array.isArray(body.anchors)
       ? body.anchors.filter(a => a && typeof a.anchorText === "string" && typeof a.targetUrl === "string" && a.anchorText.trim() && /^https?:\/\//i.test(a.targetUrl.trim())).slice(0, 3).map(a => ({ anchorText: a.anchorText.trim(), targetUrl: a.targetUrl.trim() }))
       : [];
-    if (anchors.length < 3) {
-      return Response.json({ error: "Isi minimal 3 pasangan anchor text dan URL tujuan yang valid sebelum membuat atau mengoptimalkan artikel." }, { status: 400 });
+    if (anchors.length > 3) {
+      return Response.json({ error: "Maksimal 3 pasangan backlink yang dapat dianalisis." }, { status: 400 });
     }
     const { topic = "", keyword = "", audience = "Pembaca umum", language = "Indonesia", tone = "Informatif dan profesional", length = 1200, anchorPlacement = "natural", article = "", metaTitle = "", metaDescription = "", slug = "" } = body;
     const normalizedAnchors = anchors.map(a => a.anchorText.toLocaleLowerCase("id-ID"));
     const normalizedUrls = anchors.map(a => a.targetUrl.replace(/\/$/, "").toLowerCase());
-    if (new Set(normalizedAnchors).size !== 3 || new Set(normalizedUrls).size !== 3) {
-      return Response.json({ error: "Gunakan 3 anchor text dan 3 URL tujuan yang berbeda. Hindari pengulangan anchor atau URL." }, { status: 400 });
+    if (new Set(normalizedAnchors).size !== anchors.length || new Set(normalizedUrls).size !== anchors.length) {
+      return Response.json({ error: "Anchor text dan URL backlink tidak boleh duplikat." }, { status: 400 });
     }
-    const backlinkInstruction = `MODE BACKLINK KONSERVATIF / NATURAL:
-Masukkan tepat tiga tautan yang diberikan, masing-masing satu kali, dengan teks anchor dan URL persis:
-${anchors.map((a, i) => `${i + 1}. [${a.anchorText}](${a.targetUrl})`).join("\n")}
-Perlakukan tautan pertama sebagai tautan utama dan dua sisanya sebagai referensi pendukung. Setiap tautan harus benar-benar membantu pembaca memahami topik atau menemukan informasi lanjutan. Sebarkan pada tiga bagian berbeda dan jangan menempatkan lebih dari satu backlink dalam paragraf yang sama.
-JANGAN mengulang exact-match keyword, membuat kalimat promosi/CTA yang dipaksakan, menumpuk tautan, menaruh tautan di setiap paragraf, menambahkan tautan backlink lain, atau membuat klaim tentang halaman tujuan yang tidak diketahui. Jangan meletakkan backlink pada kalimat pembuka pertama atau kalimat penutup terakhir. Gunakan kalimat editorial yang informatif dan anchor deskriptif. Jika anchor terdengar seperti keyword komersial, gunakan hanya sekali dan jangan mengulang frasa itu di sekitar tautan.
-Preferensi penempatan: ${anchorPlacement}. Jika halaman tujuan tidak relevan dengan topik, jangan membuat hubungan palsu atau memaksakan tautan; prioritaskan manfaat pembaca di atas jumlah tautan.`;
+    const backlinkInstruction = anchors.length
+      ? `ANALISIS RELEVANSI BACKLINK TERLEBIH DAHULU:
+Topik: ${body.topic || ""}. Keyword utama: ${body.keyword || body.topic || ""}.
+Periksa setiap pasangan anchor dan URL:
+${anchors.map((a, i) => `${i + 1}. Anchor: "${a.anchorText}" | URL: ${a.targetUrl}`).join("\n")}
+Nilai keterkaitan dengan topik, maksud pencarian, dan konteks artikel berdasarkan anchor, domain, dan path URL. Jangan mengarang isi halaman tujuan. Tandai relevant=true hanya jika keterkaitannya jelas dan bermanfaat bagi pembaca; jika meragukan, tandai false.
+HANYA masukkan backlink relevant=true ke artikel, dengan anchor dan URL persis, maksimal satu kali. Abaikan sepenuhnya backlink tidak relevan: jangan menyebut anchor-nya dan jangan memaksakannya. Jika tidak ada yang relevan, buat artikel tanpa backlink.
+Tautan yang lolos harus ditempatkan secara editorial dan natural, maksimal satu backlink per paragraf. Jangan menumpuk tautan, membuat CTA promosi, mengulang exact-match keyword, atau membuat klaim tentang isi halaman tujuan yang tidak diketahui. Preferensi penempatan: ${anchorPlacement}.
+Kembalikan backlinkAnalysis sebagai array objek {anchorText,targetUrl,relevant,reason}, satu objek untuk setiap masukan. Reason singkat dalam Bahasa Indonesia.`
+      : "Tidak ada backlink yang diberikan. Buat artikel tanpa backlink dan kembalikan backlinkAnalysis sebagai array kosong.";
 
     const isOptimize = body.action === "optimize";
     if (isOptimize && !article.trim()) return Response.json({ error: "Artikel wajib diisi untuk optimasi." }, { status: 400 });
@@ -58,6 +62,14 @@ Berikan struktur H2/H3 yang logis, pembuka menarik, informasi spesifik dan bergu
     if (!response.ok) return Response.json({ error: data.error?.message || "OpenAI API request gagal." }, { status: response.status });
     const result = JSON.parse(data.choices?.[0]?.message?.content || "{}");
     if (!result.article) throw new Error("Respons AI tidak berisi artikel.");
+    if (!Array.isArray(result.backlinkAnalysis)) result.backlinkAnalysis = [];
+    result.backlinkAnalysis = anchors.map(a => {
+      const found = result.backlinkAnalysis.find(x => x && x.anchorText === a.anchorText && x.targetUrl === a.targetUrl);
+      return found ? { anchorText: a.anchorText, targetUrl: a.targetUrl, relevant: found.relevant === true, reason: String(found.reason || (found.relevant ? "Relevan dengan topik." : "Tidak cukup relevan.")) } : { anchorText: a.anchorText, targetUrl: a.targetUrl, relevant: false, reason: "Tidak ada hasil analisis; tautan diabaikan." };
+    });
+    for (const item of result.backlinkAnalysis.filter(x => !x.relevant)) {
+      result.article = result.article.replaceAll(`[${item.anchorText}](${item.targetUrl})`, item.anchorText);
+    }
     return Response.json(result);
   } catch (error) {
     return Response.json({ error: error.message || "Terjadi kesalahan saat generate." }, { status: 500 });
