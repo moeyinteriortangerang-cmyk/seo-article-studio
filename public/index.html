@@ -45,10 +45,18 @@ main{max-width:1220px;margin:auto;padding:10px 24px 50px}.intro{margin:16px 0 22
 <div class="score" id="score">— <small>/ 100</small></div><div class="meter"><span id="meter"></span></div>
 <div class="metric"><span>Jumlah kata</span><span id="words">0</span></div>
 <div class="metric"><span>Keyword di judul</span><span id="titleCheck">—</span></div>
-<div class="metric"><span>Keyword di konten</span><span id="keywordCheck">—</span></div>
+<div class="metric"><span>Keyword di paragraf awal</span><span id="introCheck">—</span></div>
+<div class="metric"><span>Keyword density</span><span id="densityCheck">—</span></div>
+<div class="metric"><span>Meta title</span><span id="metaTitleCheck">—</span></div>
 <div class="metric"><span>Meta description</span><span id="metaCheck">—</span></div>
-<div class="metric"><span>Heading H2</span><span id="headingCheck">—</span></div>
+<div class="metric"><span>Heading H2/H3</span><span id="headingCheck">—</span></div>
 <div class="metric"><span>Slug</span><span id="slugCheck">—</span></div>
+<div class="metric"><span>Tautan internal/eksternal</span><span id="linksCheck">—</span></div>
+<div class="metric"><span>FAQ</span><span id="faqCheck">—</span></div>
+<div class="metric"><span>Paragraf mudah dibaca</span><span id="readabilityCheck">—</span></div>
+<div class="metric"><span>Alt text gambar</span><span id="imageCheck">—</span></div>
+<div class="actions"><button class="secondary" id="optimizeBtn">✨ Optimalkan Artikel dengan AI</button></div>
+<div class="hint">Optimasi AI akan menulis ulang draft berdasarkan keyword dan rekomendasi audit. Periksa fakta sebelum publikasi.</div>
 <div class="small-title">Rekomendasi</div><ul class="checklist" id="tips"><li>Isi artikel untuk memulai analisis.</li></ul>
 <div class="small-title">Koneksi</div>
 <div class="status" id="apiStatus">Memeriksa backend...</div>
@@ -61,12 +69,74 @@ main{max-width:1220px;margin:auto;padding:10px 24px 50px}.intro{margin:16px 0 22
 const $=id=>document.getElementById(id);
 const status=(id,msg,type='')=>{$(id).textContent=msg;$(id).className='status '+type};
 async function checkStatus(){try{const r=await fetch('/.netlify/functions/status');const d=await r.json();$('apiStatus').textContent=d.openai?'OpenAI API key terdeteksi.':'OPENAI_API_KEY belum dikonfigurasi di Netlify.';}catch(e){$('apiStatus').textContent='Backend belum dapat dihubungi.';}}
-function audit(){const text=$('article').value,kw=$('keyword').value.trim().toLowerCase(),title=$('metaTitle').value||$('topic').value,desc=$('metaDescription').value,slug=$('slug').value;const words=(text.match(/\b[\p{L}\p{N}]+\b/gu)||[]).length;const hasTitle=!!kw&&title.toLowerCase().includes(kw),hasKeyword=!!kw&&text.toLowerCase().includes(kw),hasMeta=desc.length>=120&&desc.length<=170,hasH2=/^##\s+/m.test(text),hasSlug=!!slug&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);let score=0;score+=words>=600?20:words>=300?12:words>0?5:0;score+=hasTitle?20:0;score+=hasKeyword?20:0;score+=hasMeta?15:0;score+=hasH2?15:0;score+=hasSlug?10:0;$('score').innerHTML=score+' <small>/ 100</small>';$('meter').style.width=score+'%';$('words').textContent=words.toLocaleString('id-ID');$('titleCheck').textContent=kw?(hasTitle?'OK':'Perbaiki'):'Isi keyword';$('keywordCheck').textContent=kw?(hasKeyword?'OK':'Belum ada'):'Isi keyword';$('metaCheck').textContent=desc.length+' karakter';$('headingCheck').textContent=hasH2?'Ada':'Belum ada';$('slugCheck').textContent=hasSlug?'OK':'Periksa';const tips=[];if(words<600)tips.push('Tambahkan pembahasan yang bermanfaat dan mendalam (target awal 600+ kata).');if(!hasTitle)tips.push('Masukkan keyword utama ke meta title atau judul.');if(!hasKeyword)tips.push('Gunakan keyword secara alami di isi artikel.');if(!hasMeta)tips.push('Buat meta description sekitar 120–170 karakter.');if(!hasH2)tips.push('Tambahkan subjudul H2 agar artikel mudah dipindai.');if(!hasSlug)tips.push('Buat slug singkat dengan huruf kecil dan tanda hubung.');if(!tips.length)tips.push('Elemen dasar sudah terisi. Periksa kualitas, sumber, tautan, dan search intent secara manual.');$('tips').innerHTML=tips.map(t=>'<li>'+t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</li>').join('');return score;}
+function audit(){
+const raw=$('article').value, text=raw.toLowerCase(), kw=$('keyword').value.trim().toLowerCase();
+const title=$('metaTitle').value||$('topic').value, desc=$('metaDescription').value, slug=$('slug').value;
+const words=(raw.match(/\\b[\\p{L}\\p{N}]+\\b/gu)||[]).length;
+const firstPart=raw.slice(0,Math.max(250,Math.floor(raw.length*.18))).toLowerCase();
+const keywordCount=kw?(text.match(new RegExp(kw.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'),'g'))||[]).length:0;
+const density=words?keywordCount/words*100:0;
+const hasTitle=!!kw&&title.toLowerCase().includes(kw);
+const hasIntro=!!kw&&firstPart.includes(kw);
+const hasMetaTitle=title.length>=30&&title.length<=60;
+const hasMeta=desc.length>=120&&desc.length<=170;
+const hasH2=/^##\\s+/m.test(raw), hasH3=/^###\\s+/m.test(raw);
+const hasSlug=!!slug&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+const links=[...raw.matchAll(/\\[[^\\]]+\\]\\((https?:\\/\\/[^)]+)\\)/g)].map(x=>x[1]);
+const internalLinks=links.filter(x=>{try{return new URL(x).hostname===location.hostname}catch{return false}}).length;
+const externalLinks=links.length-internalLinks;
+const hasFaq=/(^|\\n)#{1,3}\\s*(faq|pertanyaan yang sering|tanya jawab)|\\?\\s*$/im.test(raw);
+const paragraphs=raw.split(/\\n\\s*\\n/).filter(p=>p.trim()&&!/^#{1,6}\\s/.test(p.trim()));
+const longParagraphs=paragraphs.filter(p=>(p.match(/\\b[\\p{L}\\p{N}]+\\b/gu)||[]).length>120).length;
+const readable=paragraphs.length>=4&&longParagraphs<=Math.max(1,Math.floor(paragraphs.length*.25));
+const images=[...raw.matchAll(/!\\[([^\\]]*)\\]\\([^)]+\\)/g)];
+const imagesWithAlt=images.filter(x=>x[1].trim().length>3).length;
+const checks=[
+['Panjang konten',words>=800,10,words+' kata (target 800+)'],
+['Keyword di judul',hasTitle,10,hasTitle?'OK':'Belum ada'],
+['Keyword di pembuka',hasIntro,10,hasIntro?'OK':'Belum ada'],
+['Keyword density 0,5–2,5%',density>=.5&&density<=2.5,10,density.toFixed(2)+'%'],
+['Meta title 30–60 karakter',hasMetaTitle,10,title.length+' karakter'],
+['Meta description 120–170 karakter',hasMeta,10,desc.length+' karakter'],
+['Struktur heading H2/H3',hasH2&&hasH3,10,(hasH2?'H2':'Tanpa H2')+' / '+(hasH3?'H3':'Tanpa H3')],
+['Slug ramah SEO',hasSlug,5,hasSlug?'OK':'Periksa'],
+['Tautan relevan',links.length>=2,10,links.length+' tautan'],
+['FAQ relevan',hasFaq,5,hasFaq?'Ada':'Belum terdeteksi'],
+['Paragraf mudah dipindai',readable,5,readable?'OK':'Perpendek paragraf'],
+['Alt text gambar',images.length>0&&imagesWithAlt===images.length,5,images.length?imagesWithAlt+'/'+images.length+' gambar':'Belum ada gambar']
+];
+const score=checks.reduce((sum,c)=>sum+(c[1]?c[2]:0),0);
+$('score').innerHTML=score+' <small>/ 100</small>';$('meter').style.width=score+'%';
+$('words').textContent=words.toLocaleString('id-ID');
+$('titleCheck').textContent=hasTitle?'OK':'Perbaiki';$('introCheck').textContent=hasIntro?'OK':'Perbaiki';
+$('densityCheck').textContent=density.toFixed(2)+'%';$('metaTitleCheck').textContent=title.length+' karakter';
+$('metaCheck').textContent=desc.length+' karakter';$('headingCheck').textContent=(hasH2?'H2':'—')+' / '+(hasH3?'H3':'—');
+$('slugCheck').textContent=hasSlug?'OK':'Periksa';$('linksCheck').textContent=links.length+' tautan';
+$('faqCheck').textContent=hasFaq?'Ada':'Belum';$('readabilityCheck').textContent=readable?'OK':'Perbaiki';
+$('imageCheck').textContent=images.length?imagesWithAlt+'/'+images.length:'Belum ada';
+const tips=checks.filter(c=>!c[1]).map(c=>c[0]+': '+({
+'Panjang konten':'tambahkan informasi yang berguna, bukan sekadar memperpanjang tulisan.',
+'Keyword di judul':'cantumkan keyword utama secara alami pada meta title.',
+'Keyword di pembuka':'sebutkan keyword secara wajar di bagian pembuka.',
+'Keyword density 0,5–2,5%':'atur penyebutan keyword secara alami; hindari keyword stuffing.',
+'Meta title 30–60 karakter':'buat meta title yang ringkas dan relevan.',
+'Meta description 120–170 karakter':'tulis ringkasan unik yang menjelaskan manfaat artikel.',
+'Struktur heading H2/H3':'susun subjudul H2 dan H3 yang logis.',
+'Slug ramah SEO':'gunakan slug singkat, huruf kecil, dan tanda hubung.',
+'Tautan relevan':'tambahkan tautan internal dan sumber eksternal tepercaya jika relevan.',
+'FAQ relevan':'tambahkan pertanyaan yang benar-benar sering ditanyakan pembaca.',
+'Paragraf mudah dipindai':'pecah paragraf yang terlalu panjang.',
+'Alt text gambar':'tambahkan gambar relevan dengan alt text deskriptif.'
+}[c[0]]));
+$('tips').innerHTML=(tips.length?tips:['Semua pemeriksaan dasar terpenuhi. Tetap verifikasi fakta, sumber, search intent, dan manfaat konten.']).map(t=>'<li>'+t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</li>').join('');
+return score;
+}
 $('scoreBtn').onclick=audit;['article','keyword','topic','metaTitle','metaDescription','slug'].forEach(id=>$(id).addEventListener('input',audit));
 $('generate').onclick=async()=>{if(!$('topic').value.trim()){status('generateStatus','Masukkan topik artikel terlebih dahulu.','error');return;}const btn=$('generate');btn.disabled=true;status('generateStatus','Sedang membuat artikel dengan AI. Mohon tunggu...');try{const r=await fetch('/.netlify/functions/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:$('topic').value,keyword:$('keyword').value,audience:$('audience').value,language:$('language').value,length:Number($('length').value),tone:$('tone').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Gagal membuat artikel');$('article').value=d.article||'';$('metaTitle').value=d.metaTitle||$('topic').value;$('metaDescription').value=d.metaDescription||'';$('slug').value=d.slug||$('topic').value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');audit();status('generateStatus','Artikel berhasil dibuat. Silakan periksa fakta dan edit sebelum diterbitkan.','ok');}catch(e){status('generateStatus',e.message,'error');}finally{btn.disabled=false;}};
 $('export').onclick=()=>{const md='# '+($('metaTitle').value||$('topic').value)+'\n\n'+$('article').value+'\n\n---\n**Meta description:** '+$('metaDescription').value+'\n**Slug:** '+$('slug').value;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));a.download=($('slug').value||'artikel-seo')+'.md';a.click();URL.revokeObjectURL(a.href);};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('article').value);status('generateStatus','Artikel berhasil disalin.','ok');}catch(e){status('generateStatus','Tidak dapat mengakses clipboard. Silakan salin manual.','error');}};
 $('publish').onclick=async()=>{if(!$('article').value.trim()||!($('metaTitle').value||$('topic').value).trim()){status('mediumStatus','Isi judul dan artikel terlebih dahulu.','error');return;}const btn=$('publish');btn.disabled=true;status('mediumStatus','Memeriksa akun Medium...');try{const me=await fetch('/.netlify/functions/medium-me');const md=await me.json();if(!me.ok)throw new Error(md.error||'Token Medium tidak tersedia.');status('mediumStatus','Mengirim artikel sebagai draft ke Medium...');const r=await fetch('/.netlify/functions/medium-publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:$('metaTitle').value||$('topic').value,content:$('article').value,publishStatus:'draft'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Gagal mengirim artikel.');status('mediumStatus','Draft Medium berhasil dibuat: '+(d.url||'URL tidak tersedia'), 'ok');}catch(e){status('mediumStatus',e.message,'error');}finally{btn.disabled=false;}};
+$('optimizeBtn').onclick=async()=>{if(!$('article').value.trim()){status('generateStatus','Buat atau isi artikel terlebih dahulu.','error');return;}const btn=$('optimizeBtn');btn.disabled=true;status('generateStatus','AI sedang mengoptimalkan artikel. Mohon tunggu...');try{const r=await fetch('/.netlify/functions/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'optimize',topic:$('topic').value,keyword:$('keyword').value,audience:$('audience').value,language:$('language').value,tone:$('tone').value,article:$('article').value,metaTitle:$('metaTitle').value,metaDescription:$('metaDescription').value,slug:$('slug').value})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Optimasi gagal');$('article').value=d.article||$('article').value;$('metaTitle').value=d.metaTitle||$('metaTitle').value;$('metaDescription').value=d.metaDescription||$('metaDescription').value;$('slug').value=d.slug||$('slug').value;audit();status('generateStatus','Artikel berhasil dioptimalkan AI. Periksa fakta dan sumber sebelum diterbitkan.','ok');}catch(e){status('generateStatus',e.message,'error');}finally{btn.disabled=false;}};
 checkStatus();audit();
 </script>
 </body></html>
